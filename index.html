@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AMD CPU 徹底解説</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 900px;
+            margin: 20px auto;
+            padding: 120px 20px 20px;
+            background-color: #f4f4f4;
+        }
+        h1 {
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+            margin-bottom: 30px;
+            margin-top: 0;
+        }
+        h2 {
+            color: #2c3e50;
+            margin-top: 30px;
+            margin-bottom: 15px;
+        }
+        details {
+            background-color: #fff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        summary {
+            font-weight: bold;
+            padding: 15px 20px;
+            cursor: pointer;
+            outline: none;
+            list-style: none;
+            display: block;
+            position: relative;
+            font-size: 1.1em;
+            color: #34495e;
+        }
+        summary::-webkit-details-marker {
+            display: none;
+        }
+        summary::after {
+            content: '+';
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 1.5em;
+            color: #3498db;
+            transition: transform 0.2s;
+        }
+        details[open] summary::after {
+            content: '-';
+            transform: translateY(-50%) rotate(0deg);
+        }
+        .content {
+            padding: 10px 20px 20px;
+            border-top: 1px solid #eee;
+        }
+        .content h3 {
+            color: #34495e;
+            margin-top: 15px;
+            margin-bottom: 10px;
+            font-size: 1em;
+        }
+        .content ul {
+            list-style-type: disc;
+            margin-left: 20px;
+            padding: 0;
+        }
+        .content ol {
+            list-style-type: decimal;
+            margin-left: 20px;
+            padding: 0;
+        }
+        .content li {
+            margin-bottom: 8px;
+        }
+        .note {
+            background-color: #e8f5e9;
+            border-left: 5px solid #4CAF50;
+            padding: 10px 15px;
+            margin-top: 15px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+            font-size: 0.95em;
+        }
+        .warning {
+            background-color: #fff3e0;
+            border-left: 5px solid #ff9800;
+            padding: 10px 15px;
+            margin-top: 15px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+            font-size: 0.95em;
+        }
+        .ticker-container {
+            width: 100%;
+            overflow: hidden;
+            background-color: #e0f2f7;
+            padding: 10px 20px;
+            border-radius: 5px;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.1);
+
+            position: fixed;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            max-width: 900px;
+            z-index: 990;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            height: 60px;
+        }
+        .ticker-wrap {
+            flex-grow: 1;
+            display: inline-block;
+            white-space: nowrap;
+            padding-left: 100%;
+            animation: ticker 100s linear infinite;
+        }
+        .ticker-item {
+            display: inline-block;
+            margin-right: 30px;
+            font-size: 0.95em;
+            color: #2c3e50;
+        }
+
+        @keyframes ticker {
+            0% { transform: translate3d(0, 0, 0); }
+            100% { transform: translate3d(-100%, 0, 0); }
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        .comparison-table th, .comparison-table td {
+            border: 1px solid #ccc;
+            padding: 12px;
+            text-align: left;
+        }
+        .comparison-table th {
+            background-color: #34495e;
+            color: white;
+            font-weight: bold;
+        }
+        .comparison-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .comparison-table tr:hover {
+            background-color: #f1f1f1;
+        }
+    </style>
+</head>
+<body>
+    <div id="tickerContainer" class="ticker-container">
+        <div id="tickerWrap" class="ticker-wrap">
+        </div>
+    </div>
+    
+    <h1>AMD CPU 徹底解説</h1>
+
+    <p>AMD（Advanced Micro Devices）は、高性能なCPUとGPUを開発する世界的な半導体メーカーです。特に、CPU市場においては、長年にわたる競争と革新を通じて、Intelと並ぶ二大巨頭としてその地位を確立しました。</p>
+
+    <h2 id="section-architecture-deep-dive">CPUアーキテクチャの深掘り</h2>
+    <details>
+        <summary>アーキテクチャとは？</summary>
+        <div class="content">
+            <p>
+                CPUの**アーキテクチャ**とは、CPUがどのように命令を受け取り、処理し、結果を返すかという、**内部の設計思想や構造そのもの**を指します。人間の脳に例えるなら、「思考のプロセス」や「記憶の仕組み」に相当します。
+            </p>
+            <p>
+                アーキテクチャは、CPUの性能を決定づける上で、クロック周波数やコア数以上に重要な要素です。同じクロック周波数でも、アーキテクチャが異なれば性能は大きく変わります。
+            </p>
+            
+            <div class="note">
+                ### 🔍 IPC（Instructions Per Cycle）とは？
+                <p>
+                    **IPC**とは、**「1クロックサイクルあたりに実行できる命令数」**のことです。CPUの処理性能は、以下のシンプルな式で表せます。
+                </p>
+                <p style="text-align: center; font-weight: bold; font-size: 1.2em; color: #2980b9;">
+                    CPU性能 ＝ クロック周波数 × IPC
+                </p>
+                <p>
+                    この式が示すように、CPUの性能を上げるには、クロック周波数を上げるか、IPCを上げるかのどちらか、あるいは両方を行う必要があります。しかし、クロック周波数を上げると、消費電力と発熱が飛躍的に増大するため、物理的な限界があります。
+                </p>
+                <p>
+                    そこで重要になるのがIPCの向上です。IPCが高いCPUは、たとえクロック周波数が低くても、より多くの命令を同時に、または効率的に処理できます。Zenアーキテクチャの成功は、まさにこのIPCを劇的に向上させた点にあります。
+                </p>
+                
+                <p>
+                    IPCを向上させるには、CPU内部の様々な要素を最適化する必要があります。
+                </p>
+                <ul>
+                    <li>
+                        <strong>パイプラインの効率化:</strong><br>
+                        命令の処理をより細かく分割し、各ステップを並列に処理することで、詰まりをなくし、よりスムーズに命令を流すようにします。
+                    </li>
+                    <li>
+                        <strong>分岐予測の精度向上:</strong><br>
+                        プログラムの分岐（条件によって次に実行する命令が変わること）を予測し、先に命令を準備しておくことで、待ち時間を減らします。予測が当たれば大幅に高速化し、外れればロスになります。
+                    </li>
+                    <li>
+                        <strong>キャッシュメモリの最適化:</strong><br>
+                        CPUが頻繁に使うデータを、より高速なキャッシュメモリに効率よく配置することで、メインメモリへのアクセス回数を減らし、待ち時間を短縮します。
+                    </li>
+                </ul>
+            </div>
+        
+            <h3>アーキテクチャを構成する主要な要素</h3>
+            <ul>
+                <li>
+                    <strong>命令セット（ISA: Instruction Set Architecture）:</strong><br>
+                    CPUが理解できる命令の「言語」です。代表的なものに、IntelとAMDが共有する**x86-64（またはAMD64）**や、モバイル向けに主流のARMなどがあります。
+                </li>
+                <li>
+                    <strong>パイプライン:</strong><br>
+                    命令を処理するための分業システムです。命令を細分化し、それぞれの段階を異なる回路が同時に処理することで、効率を上げます。パイプラインが深いほど高クロックを達成しやすい反面、命令が分岐する際にロスが生じやすくなります。
+                </li>
+                <li>
+                    <strong>キャッシュメモリ:</strong><br>
+                    CPUのコアから近い場所に配置される高速な記憶領域です。メインメモリ（RAM）から頻繁に使うデータを一時的に保存しておくことで、CPUの待ち時間を減らし、処理速度を向上させます。
+                </li>
+                <li>
+                    <strong>実行ユニット:</strong><br>
+                    実際に命令を実行する回路です。演算を行うALU（算術論理演算ユニット）や、分岐予測を行うBPB（分岐予測バッファ）など、様々な種類のユニットがあります。
+                </li>
+            </ul>
+            <p class="note">
+                Zenアーキテクチャは、これらの要素を根本から見直し、特に**パイプラインの効率化**と**キャッシュ構造の最適化**を図ることで、従来のアーキテクチャをはるかに上回る性能を実現しました。
+            </p>
+        </div>
+    </details>
+
+    <h2 id="section-clock-wars">クロック競争とは？</h2>
+    <details>
+        <summary>CPUの歴史を彩った「クロック競争」</summary>
+        <div class="content">
+            <p>
+                **クロック競争**は、1990年代後半から2000年代中盤にかけて、IntelとAMDがCPUの**クロック周波数（動作クロック）**の高さを競い合った時代を指します。当時は「CPUの性能はクロック周波数で決まる」という認識が広く浸透しており、両社はひたすら高いクロック数の製品を開発することに注力していました。
+            </p>
+            <ul>
+                <li>
+                    **競い合った時代:**<br>
+                    この競争は、IntelのPentiumシリーズとAMDのAthlonシリーズによって特に激化しました。両社は数か月ごとに新しいGHzの壁を打ち破り、メディアやユーザーはその都度、最高クロックのCPUがどちらかを注視していました。
+                </li>
+                <li>
+                    **歴史的な瞬間:**<br>
+                    特に有名なのが、2000年にAMDが世界で初めてCPUのクロック周波数1GHzを達成した**Athlon 1000**です。これは、AMDがクロック競争でIntelを一時的にリードした象徴的な出来事でした。
+                </li>
+            </ul>
+            
+            <h3>クロック競争の終焉と新たな指標</h3>
+            <p>
+                しかし、クロック周波数をひたすら上げるだけでは、以下のような問題が顕在化しました。
+            </p>
+            <ul>
+                <li>
+                    **消費電力と発熱の増大:**<br>
+                    クロック数を上げると、比例してCPUの発熱量と消費電力も増大しました。特にIntelのPentium 4では、冷却が追いつかずに性能が頭打ちになる事態も発生しました。
+                </li>
+                <li>
+                    **IPCの重要性:**<br>
+                    CPUの性能は、クロック数だけでなく、**IPC（1クロックあたりの命令実行数）**によっても決まります。クロック数が同じでも、IPCが高いCPUの方がより高速に処理できるため、単純なクロック数だけでは本当の性能を測ることができなくなりました。
+                </li>
+            </ul>
+            <p class="note">
+                これらの問題から、CPUメーカーはクロック競争から**マルチコア化**や**IPCの向上**といった、より効率的な性能向上へと開発の軸をシフトさせました。これにより、今日のCPUの進化の方向性が確立されたのです。
+            </p>
+        </div>
+    </details>
+
+    <h2 id="section-post-clock-wars">クロック競争終焉後のCPU</h2>
+    <details>
+        <summary>マルチコア化とIPC向上の時代</summary>
+        <div class="content">
+            <p>
+                クロック競争の限界が明らかになった後、CPU開発は**「コア数」と「IPC（命令実行効率）」**の追求へと向かいました。
+            </p>
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>時期</th>
+                        <th>AMD</th>
+                        <th>Intel</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>**2005年～2010年頃**</td>
+                        <td>
+                            **Athlon 64 X2**でデュアルコアCPU市場を牽引。CPUにメモリコントローラーを統合するなどの先進技術で優位に立ちました。
+                        </td>
+                        <td>
+                            **Core 2 Duo**シリーズで反撃。高効率な設計により、AMDのAthlonを再び性能で上回りました。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>**2011年～2016年頃**</td>
+                        <td>
+                            **Bulldozerアーキテクチャ**を投入。複数のコアを一つのモジュールにまとめるユニークな設計でしたが、IPCの効率が悪く、シングルスレッド性能でIntelに対して苦戦が続きました。
+                        </td>
+                        <td>
+                            **Core iシリーズ**の登場。**Sandy Bridge**、**Ivy Bridge**などのアーキテクチャでIPCを継続的に向上させ、シングルスレッド性能で圧倒的な優位性を確立しました。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td colspan="3">
+                            <p class="note" style="margin: 0; border: none; padding: 0;">
+                                この時期のIntelは、消費電力を抑えつつ性能を向上させる「Tick-Tock」開発モデルを確立し、市場をほぼ独占しました。一方、AMDは長らく停滞期に入ることになります。
+                            </p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                この停滞期を経て、AMDが起死回生の一手として開発したのが、全く新しい設計思想を持つ**Zenアーキテクチャ**でした。
+            </p>
+        </div>
+    </details>
+
+    <h2 id="section-zen-prehistory">Zenアーキテクチャ以前の歴史</h2>
+    <details>
+        <summary>AMDのCPUはどのように進化してきた？</summary>
+        <div class="content">
+            <p>Zenアーキテクチャの成功は、その前身となるアーキテクチャの歴史の上に成り立っています。かつて、AMDはIntelと互角以上に渡り合った時代もありましたが、厳しい時代も経験しました。</p>
+            <ul>
+                <li>
+                    **K5 / K6 シリーズ (1995年～1999年):**<br>
+                    AMDが独自の命令セットで開発したCPU。特に**K6-2**では、IntelのMMXに対抗する独自命令セット「**3DNow!**」を搭載し、ゲーム用途で注目を集めました。
+                </li>
+                <li>
+                    **Athlonシリーズ (1999年～):**<br>
+                    AMDをPC市場の主役に押し上げた画期的なシリーズ。**Athlon**は、Intel Pentium IIIを凌駕する性能で、「**クロック競争**」に終止符を打ちました。特に、世界で初めて1GHzの壁を破った**Athlon 1000**は歴史的な製品です。
+                </li>
+                <li>
+                    **Athlon 64 (2003年):**<br>
+                    世界で初めてコンシューマー向けに**64ビット命令セット「AMD64」**を実用化しました。これは、現在Intelも採用している**x86-64アーキテクチャ**の礎となり、今日のPCの標準となりました。この時期は、AMDが技術面でIntelをリードした黄金時代でした。
+                </li>
+                <li>
+                    **Bulldozer / Piledriver / Vishera (2011年～):**<br>
+                    このアーキテクチャは、一つのモジュールに複数のコアを搭載するという新しい設計思想を採用しましたが、IPC（1クロックあたりの命令実行数）の効率が悪く、シングルスレッド性能が伸び悩みました。結果として、Intelに大きく水をあけられ、AMDにとって苦しい時代が続きました。
+                </li>
+            </ul>
+            <p class="warning">
+                このBulldozer世代の不振が、AMDが根本的なアーキテクチャの見直しを決断する大きな要因となり、その後のZenアーキテクチャの開発へとつながっていきます。
+            </p>
+        </div>
+    </details>
+
+    <h2 id="section-zen">AMDの革新：Zenアーキテクチャ</h2>
+    <details>
+        <summary>Zenアーキテクチャとは？</summary>
+        <div class="content">
+            <p>AMDの近年の成功は、2017年に登場した**Zenアーキテクチャ**に大きく起因します。このアーキテクチャは、高い**IPC（Instructions Per Cycle）**と、多数のコアを搭載できる設計思想で、それまでのAMDのCPUの評価を一変させました。</p>
+            <ul>
+                <li>
+                    **高いIPC:**<br>
+                    Zenアーキテクチャは、クロック周波数あたりの処理能力を大幅に向上させました。これにより、シングルスレッド性能が大幅に改善され、ゲームなどにも強くなりました。
+                </li>
+                <li>
+                    **チップレット（Chiplet）技術:**<br>
+                    CPUを一つの大きなチップとして製造するのではなく、複数の小さなチップ（チップレット）に分割して製造し、それらを一つのパッケージに統合する技術です。これにより、製造コストを抑えつつ、コア数を増やし、マルチタスク性能を劇的に向上させることが可能になりました。
+                </li>
+            </ul>
+        </div>
+    </details>
+
+    <h2 id="section-zen-evolution">Zenアーキテクチャの進化</h2>
+    <details>
+        <summary>世代ごとの特徴と進化の歴史</summary>
+        <div class="content">
+            <p>Zenアーキテクチャは、単一の設計にとどまらず、世代を重ねるごとに性能と効率を向上させてきました。主な世代の進化は以下の通りです。</p>
+            <ul>
+                <li>
+                    **Zen (第1世代):**<br>
+                    2017年に登場。長らく続いたIntelの優位を切り崩すきっかけとなった革新的なアーキテクチャ。**IPC**を大幅に改善し、多コア・多スレッド戦略を打ち出しました。
+                </li>
+                <li>
+                    **Zen+ (第2世代):**<br>
+                    製造プロセスを微細化し、クロック周波数を向上。レイテンシを改善することで、Zenの性能を底上げしました。
+                </li>
+                <li>
+                    **Zen 2 (第3世代):**<br>
+                    プロセスルールを**7nm**へと微細化し、チップレット技術を本格導入。これにより、多コア化をさらに推し進め、価格性能比でIntelに大きな優位性をもたらしました。
+                </li>
+                <li>
+                    **Zen 3 (第4世代):**<br>
+                    IPCをさらに約19%向上させるなど、コア設計を大幅に改善。ゲーム性能が大幅に強化され、シングルスレッド性能でもIntelに並ぶ、あるいは凌駕するようになりました。
+                </li>
+                <li>
+                    **Zen 4 (第5世代):**<br>
+                    プロセスルールを**5nm**に移行。DDR5メモリやPCIe 5.0に対応し、プラットフォーム全体で次世代の性能を実現。また、AI処理に特化した**AVX-512命令**に対応しました。
+                </li>
+                <li>
+                    **Zen 5 (第6世代):**<br>
+                    最新のアーキテクチャであり、再びIPCの大幅な向上（約16%）を実現。特にAIや機械学習のタスク向けに、命令の並列処理能力を強化しています。
+                </li>
+            </ul>
+            <p class="note">
+                Zenアーキテクチャの継続的な進化は、AMDをCPU市場のイノベーターとしての地位に押し上げ、常にIntelと激しい競争を繰り広げる原動力となっています。
+            </p>
+        </div>
+    </details>
+    
+    <h2 id="section-ryzen">AMDの主力製品：Ryzenシリーズ</h2>
+    <details>
+        <summary>Ryzenシリーズの種類と特徴</summary>
+        <div class="content">
+            <p>Ryzenシリーズは、デスクトップPCからノートPC、サーバーまで、幅広い分野をカバーするAMDの主力CPUです。</p>
+            <ul>
+                <li>
+                    **Ryzen 3 / 5 / 7 / 9:**<br>
+                    一般的なデスクトップPC向けで、Ryzen 5はバランスの取れた性能、Ryzen 7は高性能、Ryzen 9はクリエイティブやハイエンドゲーム向けと、ナンバリングで性能の階層を示しています。
+                </li>
+                <li>
+                    **Ryzen Threadripper:**<br>
+                    非常に多くのコアとスレッドを持つ、プロフェッショナルやエンスージアスト向けのシリーズです。動画編集や3Dレンダリングなど、マルチコア性能が求められる作業に特化しています。
+                </li>
+                <li>
+                    **Ryzen Mobile:**<br>
+                    ノートPC向けに設計された省電力なシリーズです。グラフィック性能が高い**Radeonグラフィックス**を統合しているモデルが多く、薄型ノートでもゲームやクリエイティブ作業が可能です。
+                </li>
+                <li>
+                    **Ryzen AI:**<br>
+                    最新のノートPC向けシリーズには、AI処理を専門に行う**NPU（Neural Processing Unit）**が搭載されています。これにより、ローカル環境でのAI関連のタスクを高速に処理できます。
+                </li>
+            </ul>
+        </div>
+    </details>
+
+    <h2 id="section-technology">AMDの独自技術</h2>
+    <details>
+        <summary>AMDならではの技術とは？</summary>
+        <div class="content">
+            <p>AMDは、CPUの性能をさらに高めるための独自技術を開発し続けています。</p>
+            <ul>
+                <li>
+                    **3D V-Cache™ テクノロジー:**<br>
+                    キャッシュメモリをCPUチップの上に3次元的に積み重ねる技術です。これにより、キャッシュ容量を大幅に増やし、特にゲーム性能を向上させます。
+                </li>
+                <li>
+                    **Infinity Fabric™:**<br>
+                    CPUの各コアやチップレット、そしてメモリやI/Oとの間で高速にデータをやり取りするための相互接続技術です。AMDのチップレット戦略の基盤となる技術です。
+                </li>
+            </ul>
+            <p class="note">
+                AMDは、CPUとGPUの両方を開発している強みを活かし、CPUとGPUが連携して性能を最大化する「**Smart Access Memory (SAM) や Smart Access Video (SAV)**」のような技術も提供しています。
+            </p>
+        </div>
+    </details>
+
+    <h2 id="section-comparison">Intel CPUとの違いは？</h2>
+    <details>
+        <summary>AMD vs. Intel：主要な比較ポイント</summary>
+        <div class="content">
+            <p>CPU市場を二分するAMDとIntelは、それぞれ異なる設計思想と強みを持っています。近年の製品では性能差が縮まり、用途に応じてどちらが優位かが分かれています。</p>
+            
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>特徴</th>
+                        <th>AMD Ryzenシリーズ</th>
+                        <th>Intel Coreシリーズ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>**設計思想**</td>
+                        <td>
+                            **チップレット技術**による多コア化が特徴。製造コストを抑えつつ、コア数を増やしやすい。
+                        </td>
+                        <td>
+                            長年**モノリシック（単一チップ）**設計が主流だったが、近年は高性能コアと高効率コアを組み合わせた**ハイブリッド・アーキテクチャ**に移行。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>**シングルスレッド性能**</td>
+                        <td>
+                            ZenアーキテクチャでIPCが大幅に向上し、高いシングルスレッド性能を実現。特に**3D V-Cache搭載モデル**はゲーム性能で強み。
+                        </td>
+                        <td>
+                            高いクロック周波数と優れたシングルスレッド性能が伝統的な強み。特に高性能コアの性能が優れている。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>**マルチスレッド性能**</td>
+                        <td>
+                            チップレット技術により、同価格帯で**より多くのコア・スレッド**を搭載できることが多く、マルチタスクや動画編集などの並行処理に強み。
+                        </td>
+                        <td>
+                            高性能コアと高効率コアの組み合わせで、電力効率を維持しつつ、高いマルチスレッド性能を発揮する。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>**統合グラフィックス**</td>
+                        <td>
+                            「G」の付くモデルに強力な**Radeonグラフィックス**を統合。内蔵GPUでもゲームやクリエイティブ作業がある程度可能。
+                        </td>
+                        <td>
+                            多くのモデルに**Intel Iris Xe Graphics**などの統合グラフィックスを搭載。一般的な事務作業や動画視聴には十分な性能。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>**プラットフォーム**</td>
+                        <td>
+                            「AM4」や「AM5」などのソケット規格。同じソケットであれば、比較的**幅広い世代のCPUと互換性**がある場合が多い。
+                        </td>
+                        <td>
+                            世代ごとにソケット規格が変更されることが多く、マザーボードの買い替えが必要になる場合がある。
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <p class="warning">
+                どちらのメーカーも常に新製品を投入しており、性能の優位性は世代によって変動します。用途（ゲーム、動画編集、一般事務など）や予算、そして搭載するマザーボードとの相性を考慮して選ぶことが重要です。
+            </p>
+        </div>
+    </details>
+    
+    <script>
+        const onePointMemos = [
+            '💡 AMDは高性能CPUとGPUのメーカー！',
+            '💡 Zenアーキテクチャで市場に復帰！',
+            '💡 ZenはIPC（効率）が非常に高い！',
+            '💡 チップレット技術で多コア化！',
+            '💡 RyzenはAMDの主力CPUシリーズ！',
+            '💡 Threadripperは超多コアCPU！',
+            '💡 Ryzen MobileはノートPC向け！',
+            '💡 Ryzen AIはNPUを搭載！',
+            '💡 3D V-Cacheはキャッシュを立体的に積む技術！',
+            '💡 Infinity Fabricはチップ間の接続技術！',
+            '💡 Smart Access MemoryはCPUとGPUの連携技術！',
+            '💡 AMDはチップレット、Intelはハイブリッド！',
+            '💡 AMDは多コア性能に強み！',
+            '💡 Intelはシングルスレッド性能に強みがあった！',
+            '💡 AMDの統合GPUは高性能！',
+            '💡 AMDはプラットフォームの互換性が長い！'
+        ];
+        
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const tickerWrap = document.getElementById('tickerWrap');
+            const shuffledMemos = shuffleArray([...onePointMemos]);
+            shuffledMemos.forEach(memo => {
+                const span = document.createElement('span');
+                span.className = 'ticker-item';
+                span.innerHTML = memo;
+                tickerWrap.appendChild(span);
+            });
+
+            const totalWidth = tickerWrap.scrollWidth;
+            const containerWidth = tickerWrap.parentElement.offsetWidth;
+            if (totalWidth > containerWidth) {
+                const animationDuration = totalWidth / 50;
+                tickerWrap.style.animationDuration = `${animationDuration}s`;
+            } else {
+                tickerWrap.style.animation = 'none';
+                tickerWrap.style.paddingLeft = '0';
+                tickerWrap.style.justifyContent = 'center';
+                tickerWrap.style.width = '100%';
+                tickerWrap.style.textAlign = 'center';
+            }
+
+            const detailsElements = document.querySelectorAll('details');
+            detailsElements.forEach(detail => {
+                detail.addEventListener('toggle', (event) => {
+                    if (detail.open) {
+                        detailsElements.forEach(otherDetail => {
+                            if (otherDetail !== detail && otherDetail.open) {
+                                otherDetail.open = false;
+                            }
+                        });
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
